@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ventilador de Techo LED — Control Remoto Inteligente</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap');
+
+  :root {
+    --ink: #0f0f14;
+    --paper: #f7f6f2;
+    --sky: #c8dff5;
+    --accent: #2563c8;
+    --gold: #e8a020;
+    --muted: #6b6b7a;
+    --success: #22c55e;
+    --radius: 16px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ink);
+    color: var(--paper);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── CART OVERLAY ── */
+  .cart-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 900;
+    backdrop-filter: blur(4px);
+  }
+  .cart-overlay.open { display: block; }
+
+  .cart-drawer {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: min(420px, 100vw);
+    background: #16161f;
+    border-left: 1px solid rgba(255,255,255,0.08);
+    z-index: 1000;
+    transform: translateX(100%);
+    transition: transform 0.32s cubic-bezier(.4,0,.2,1);
+    display: flex;
+    flex-direction: column;
+  }
+  .cart-drawer.open { transform: translateX(0); }
+
+  .cart-header {
+    padding: 24px 28px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .cart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .cart-close {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1.4rem;
+    line-height: 1;
+    padding: 4px;
+    transition: color .15s;
+  }
+  .cart-close:hover { color: var(--paper); }
+
+  .cart-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+
+  .cart-item {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    gap: 16px;
+    padding: 20px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .cart-item-img {
+    width: 64px; height: 64px;
+    border-radius: 10px;
+    background: rgba(200,223,245,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+  }
+
+  .cart-item-name {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--paper);
+    margin-bottom: 6px;
+  }
+
+  .cart-item-price {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+
+  .qty-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .qty-btn {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.05);
+    color: var(--paper);
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+  }
+  .qty-btn:hover { background: rgba(255,255,255,0.12); }
+
+  .qty-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  .cart-remove {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    margin-top: 8px;
+    text-decoration: underline;
+    padding: 0;
+    transition: color .15s;
+  }
+  .cart-remove:hover { color: #f87171; }
+
+  .cart-empty {
+    text-align: center;
+    padding: 48px 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .cart-empty-icon { font-size: 3rem; margin-bottom: 12px; }
+
+  .cart-footer {
+    padding: 24px 28px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+  }
+
+  .cart-subtotal {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+
+  .cart-total {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    font-family: 'Syne', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .cart-total span:last-child { color: var(--gold); }
+
+  .paypal-btn {
+    width: 100%;
+    background: #ffc439;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #003087;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: filter .18s, transform .15s;
+    text-decoration: none;
+  }
+  .paypal-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+  .paypal-logo {
+    font-style: italic;
+    font-weight: 800;
+    font-size: 1.05rem;
+  }
+  .paypal-logo span:first-child { color: #003087; }
+  .paypal-logo span:last-child { color: #009cde; }
+
+  .cart-secure {
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  /* ── STICKY CART BTN ── */
+  .sticky-bar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 800;
+    background: rgba(15,15,20,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding: 12px 6vw;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transform: translateY(-100%);
+    transition: transform .3s ease;
+  }
+  .sticky-bar.visible { transform: translateY(0); }
+
+  .sticky-price {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--gold);
+  }
+
+  .sticky-name {
+    font-size: 0.82rem;
+    color: var(--muted);
+    display: block;
+  }
+
+  .cart-trigger {
+    position: relative;
+    background: var(--gold);
+    border: none;
+    border-radius: 100px;
+    padding: 10px 22px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .cart-trigger:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(232,160,32,.4); }
+
+  .cart-badge {
+    position: absolute;
+    top: -6px; right: -6px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    display: none;
+  }
+  .cart-badge.show { display: flex; }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    padding: 100px 6vw 60px;
+    background: radial-gradient(ellipse 70% 80% at 70% 50%, #1a2a4a 0%, var(--ink) 70%);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle 600px at 72% 45%, rgba(200,223,245,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+    border: 1px solid rgba(232,160,32,0.4);
+    padding: 6px 14px;
+    border-radius: 100px;
+    margin-bottom: 28px;
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 4.5vw, 3.8rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+    color: #fff;
+  }
+
+  .hero h1 em { font-style: normal; color: var(--sky); }
+
+  .hero-sub {
+    font-size: 1rem;
+    color: rgba(247,246,242,0.65);
+    max-width: 420px;
+    margin-bottom: 32px;
+    font-weight: 300;
+  }
+
+  .price-block { margin-bottom: 32px; }
+
+  .price-was {
+    font-size: 0.9rem;
+    color: var(--muted);
+    text-decoration: line-through;
+    margin-bottom: 4px;
+  }
+
+  .price-row { display: flex; align-items: baseline; gap: 14px; }
+
+  .price-now {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.8rem;
+    font-weight: 800;
+    color: var(--gold);
+    line-height: 1;
+  }
+
+  .price-save {
+    background: rgba(34,197,94,0.15);
+    color: var(--success);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 100px;
+    border: 1px solid rgba(34,197,94,0.3);
+  }
+
+  .price-note {
+    font-size: 0.8rem;
+    color: rgba(247,246,242,0.45);
+    margin-top: 6px;
+  }
+
+  .cta-group { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 1rem;
+    padding: 16px 32px;
+    border-radius: 100px;
+    border: none;
+    cursor: pointer;
+    transition: transform .18s, box-shadow .18s;
+    box-shadow: 0 4px 24px rgba(232,160,32,.35);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(232,160,32,.5); }
+
+  .btn-secondary {
+    font-size: 0.9rem;
+    color: rgba(247,246,242,0.6);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(247,246,242,0.3);
+    padding-bottom: 2px;
+    transition: color .15s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .btn-secondary:hover { color: var(--paper); }
+
+  /* Fan visual */
+  .hero-visual {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .fan-scene { position: relative; width: 320px; height: 320px; }
+
+  .fan-glow {
+    position: absolute;
+    inset: -40px;
+    background: radial-gradient(circle, rgba(200,223,245,0.16) 0%, transparent 70%);
+    border-radius: 50%;
+    animation: pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: .7; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.08); }
+  }
+
+  .fan-svg { width: 100%; height: 100%; filter: drop-shadow(0 0 40px rgba(200,223,245,0.25)); }
+
+  .fan-blade { transform-origin: 160px 160px; animation: spin 4s linear infinite; }
+
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* ── TRUST BAR ── */
+  .trust-bar {
+    background: rgba(255,255,255,0.04);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding: 28px 6vw;
+    display: flex;
+    justify-content: center;
+    gap: clamp(24px, 6vw, 80px);
+    flex-wrap: wrap;
+  }
+
+  .trust-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+  .trust-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--sky);
+  }
+
+  .trust-label { font-size: 0.78rem; color: var(--muted); text-align: center; }
+
+  /* ── SECTIONS ── */
+  .section { padding: 88px 6vw; }
+
+  .section-tag {
+    font-size: 0.72rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.7rem, 3.2vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 48px;
+    max-width: 520px;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+  }
+
+  .feature-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    transition: border-color .2s, background .2s;
+  }
+  .feature-card:hover { border-color: rgba(200,223,245,0.22); background: rgba(255,255,255,0.07); }
+
+  .feat-icon { font-size: 1.8rem; margin-bottom: 14px; display: block; }
+  .feat-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: 8px; color: #fff; }
+  .feat-desc { font-size: 0.86rem; color: rgba(247,246,242,0.55); line-height: 1.65; }
+
+  /* Steps */
+  .how-section {
+    padding: 80px 6vw;
+    background: rgba(37,99,200,0.05);
+    border-top: 1px solid rgba(37,99,200,0.1);
+    border-bottom: 1px solid rgba(37,99,200,0.1);
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 28px;
+    margin-top: 44px;
+  }
+
+  .step-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 3rem;
+    font-weight: 800;
+    color: rgba(200,223,245,0.1);
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+
+  .step-title { font-family: 'Syne', sans-serif; font-size: .95rem; font-weight: 700; margin-bottom: 6px; color: var(--sky); }
+  .step-desc { font-size: 0.84rem; color: rgba(247,246,242,0.52); line-height: 1.65; }
+
+  /* Specs */
+  .specs-section {
+    padding: 80px 6vw;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 56px;
+    align-items: start;
+  }
+
+  .spec-table { width: 100%; border-collapse: collapse; }
+  .spec-table tr { border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .spec-table tr:last-child { border-bottom: none; }
+  .spec-table td { padding: 13px 0; font-size: 0.88rem; }
+  .spec-table td:first-child { color: var(--muted); width: 45%; }
+  .spec-table td:last-child { color: var(--paper); font-weight: 500; }
+
+  /* Reviews */
+  .reviews-section { padding: 80px 6vw; background: rgba(255,255,255,0.02); }
+
+  .reviews-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 18px;
+    margin-top: 44px;
+  }
+
+  .review-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: var(--radius);
+    padding: 26px;
+  }
+
+  .stars { color: var(--gold); font-size: 0.82rem; margin-bottom: 12px; letter-spacing: 2px; }
+  .review-text { font-size: 0.88rem; color: rgba(247,246,242,0.7); line-height: 1.7; margin-bottom: 16px; font-style: italic; }
+  .review-author { font-size: 0.8rem; font-weight: 600; color: var(--sky); }
+
+  /* CTA bottom */
+  .cta-section {
+    padding: 100px 6vw;
+    text-align: center;
+    background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(37,99,200,0.09) 0%, transparent 70%);
+  }
+
+  .cta-section h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.8rem, 3.8vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+    color: #fff;
+  }
+
+  .cta-section p { color: rgba(247,246,242,0.55); font-size: .95rem; margin-bottom: 36px; }
+
+  .guarantee { display: inline-flex; align-items: center; gap: 8px; font-size: 0.78rem; color: rgba(247,246,242,0.45); margin-top: 16px; flex-wrap: wrap; justify-content: center; }
+
+  footer {
+    padding: 28px 6vw;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  footer p { font-size: 0.78rem; color: var(--muted); }
+
+  /* ── MOBILE ── */
+  @media (max-width: 720px) {
+    .hero { grid-template-columns: 1fr; padding: 80px 5vw 40px; text-align: center; }
+    .hero-sub { margin: 0 auto 28px; }
+    .cta-group { justify-content: center; }
+    .hero-visual { margin-top: 36px; order: -1; }
+    .fan-scene { width: 200px; height: 200px; }
+    .specs-section { grid-template-columns: 1fr; }
+    footer { justify-content: center; text-align: center; }
+    .sticky-bar { padding: 10px 5vw; }
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--success);
+    color: #fff;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 12px 24px;
+    border-radius: 100px;
+    z-index: 2000;
+    transition: transform .3s cubic-bezier(.4,0,.2,1), opacity .3s;
+    opacity: 0;
+    white-space: nowrap;
+    box-shadow: 0 4px 20px rgba(34,197,94,0.35);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* MOBILE SHOP OPTIMIZATION v2 */
+@media(max-width:720px){
+body{overflow-x:hidden;}
+.hero{min-height:auto;padding:90px 20px 50px;display:flex;flex-direction:column;}
+.hero h1{font-size:2rem;line-height:1.15;}
+.hero-sub{font-size:.95rem;}
+.hero-badge{font-size:.65rem;}
+.hero-visual{order:-1;margin-bottom:25px;}
+.fan-scene{width:230px;height:230px;}
+.cta-group{flex-direction:column;width:100%;}
+.btn-primary,.btn-secondary{width:100%;justify-content:center;padding:17px;}
+.trust-bar{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:25px;}
+.features-grid{grid-template-columns:1fr;}
+.feature-card{padding:22px;}
+.specs-section{display:block;padding:50px 20px;}
+.spec-table td{font-size:.82rem;}
+.cart-drawer{width:100vw;border-radius:20px 20px 0 0;top:auto;bottom:0;height:85vh;transform:translateY(100%);}
+.cart-drawer.open{transform:translateY(0);}
+.cart-footer{padding-bottom:30px;}
+.sticky-bar{bottom:0;top:auto;transform:translateY(100%);padding:12px 15px;}
+.sticky-bar.visible{transform:translateY(0);}
+.cart-trigger{padding:14px 18px;}
+.reviews-grid{grid-template-columns:1fr;}
+footer{flex-direction:column;}
+}
+</style>
+</head>
+<body>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast">✓ Producto añadido al carrito</div>
+
+<!-- ── CART OVERLAY ── -->
+<div class="cart-overlay" id="cartOverlay" onclick="closeCart()"></div>
+
+<!-- ── CART DRAWER ── -->
+<div class="cart-drawer" id="cartDrawer">
+  <div class="cart-header">
+    <span class="cart-title">🛒 Tu carrito</span>
+    <button class="cart-close" onclick="closeCart()">✕</button>
+  </div>
+
+  <div class="cart-body" id="cartBody">
+    <div class="cart-empty" id="cartEmpty">
+      <div class="cart-empty-icon">🛍️</div>
+      <p>Tu carrito está vacío.</p>
+    </div>
+    <!-- Items rendered by JS -->
+  </div>
+
+  <div class="cart-footer">
+    <div class="cart-subtotal">
+      <span>Subtotal</span>
+      <span id="cartSubtotal">$0.00</span>
+    </div>
+    <div class="cart-subtotal">
+      <span>Envío</span>
+      <span style="color: var(--success);">GRATIS</span>
+    </div>
+    <div class="cart-total">
+      <span>Total</span>
+      <span id="cartTotal">$0.00</span>
+    </div>
+
+    <a id="paypalBtn" href="#" target="_blank" class="paypal-btn" onclick="return handlePayPal(event)">
+      Pagar con &nbsp;<span class="paypal-logo"><span>Pay</span><span>Pal</span></span>
+    </a>
+    <p class="cart-secure">🔒 Pago 100% seguro · Comprador protegido por PayPal</p>
+  </div>
+</div>
+
+<!-- ── STICKY BAR ── -->
+<div class="sticky-bar" id="stickyBar">
+  <div>
+    <span class="sticky-name">Ventilador de Techo LED + Control Remoto</span>
+    <span class="sticky-price">$31.99</span>
+  </div>
+  <button class="cart-trigger" onclick="addToCart()">
+    🔥 Comprar ahora
+    <span class="cart-badge" id="stickyBadge">0</span>
+  </button>
+</div>
+
+<!-- ── HERO ── -->
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-badge">✦ Oferta Especial — Envío Gratis</div>
+    <h1>Brisa perfecta.<br>Luz <em>inteligente.</em><br>Todo en uno.</h1>
+    <p class="hero-sub">Ventilador de techo con luz LED regulable, control remoto inalámbrico y 3 velocidades. La actualización que tu hogar necesitaba.</p>
+
+    <div class="price-block">
+      <div class="price-was">Precio regular: $89.99</div>
+      <div class="price-row">
+        <div class="price-now">$31.99</div>
+        <span class="price-save">Ahorra 64%</span>
+      </div>
+      <div class="price-note">Envío gratis · Stock limitado</div>
+    </div>
+
+    <div class="cta-group">
+      <button class="btn-primary" onclick="addToCart()">🔥 Comprar ahora</button>
+      <button class="btn-secondary" onclick="scrollToFeatures()">Ver características →</button>
+    </div>
+  </div>
+
+  <div class="hero-visual">
+    <div class="fan-scene">
+      <div class="fan-glow"></div>
+      <svg class="fan-svg" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="140" y="18" width="40" height="46" rx="8" fill="rgba(200,223,245,0.13)" stroke="rgba(200,223,245,0.28)" stroke-width="1.5"/>
+        <rect x="156" y="62" width="8" height="38" rx="4" fill="rgba(200,223,245,0.18)"/>
+        <circle cx="160" cy="160" r="26" fill="rgba(200,223,245,0.1)" stroke="rgba(200,223,245,0.32)" stroke-width="2"/>
+        <circle cx="160" cy="160" r="12" fill="rgba(200,223,245,0.18)"/>
+        <g class="fan-blade">
+          <ellipse cx="160" cy="92" rx="16" ry="50" fill="rgba(200,223,245,0.16)" stroke="rgba(200,223,245,0.3)" stroke-width="1.5"/>
+          <ellipse cx="228" cy="160" ry="16" rx="50" fill="rgba(200,223,245,0.16)" stroke="rgba(200,223,245,0.3)" stroke-width="1.5"/>
+          <ellipse cx="160" cy="228" rx="16" ry="50" fill="rgba(200,223,245,0.16)" stroke="rgba(200,223,245,0.3)" stroke-width="1.5"/>
+          <ellipse cx="92" cy="160" ry="16" rx="50" fill="rgba(200,223,245,0.16)" stroke="rgba(200,223,245,0.3)" stroke-width="1.5"/>
+        </g>
+        <circle cx="160" cy="160" r="20" fill="rgba(232,244,255,0.9)" filter="url(#lg)"/>
+        <defs>
+          <filter id="lg" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="7" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <!-- Remote -->
+        <rect x="256" y="226" width="40" height="68" rx="9" fill="rgba(255,255,255,0.05)" stroke="rgba(200,223,245,0.22)" stroke-width="1.5"/>
+        <rect x="264" y="236" width="24" height="12" rx="4" fill="rgba(200,223,245,0.16)"/>
+        <circle cx="276" cy="270" r="5" fill="rgba(232,160,32,0.55)"/>
+        <circle cx="276" cy="284" r="5" fill="rgba(200,223,245,0.28)"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ── TRUST BAR ── -->
+<div class="trust-bar">
+  <div class="trust-item"><span class="trust-num">4.8★</span><span class="trust-label">Calificación promedio</span></div>
+  <div class="trust-item"><span class="trust-num">+3,200</span><span class="trust-label">Unidades vendidas</span></div>
+  <div class="trust-item"><span class="trust-num">30 días</span><span class="trust-label">Garantía devolución</span></div>
+  <div class="trust-item"><span class="trust-num">Gratis</span><span class="trust-label">Envío a todo el país</span></div>
+</div>
+
+<!-- ── FEATURES ── -->
+<section class="section" id="features">
+  <div class="section-tag">Características</div>
+  <h2 class="section-title">Todo lo que necesitas, en un solo dispositivo</h2>
+  <div class="features-grid">
+    <div class="feature-card"><span class="feat-icon">💡</span><div class="feat-title">Luz LED con atenuación</div><p class="feat-desc">Regula la intensidad al nivel exacto que necesitas — desde ambiente cálido hasta iluminación total de trabajo.</p></div>
+    <div class="feature-card"><span class="feat-icon">📡</span><div class="feat-title">Control remoto incluido</div><p class="feat-desc">Maneja el ventilador y la luz desde tu sillón. Sin levantarte, sin cables, sin complicaciones.</p></div>
+    <div class="feature-card"><span class="feat-icon">🌀</span><div class="feat-title">3 velocidades ajustables</div><p class="feat-desc">Brisa suave, circulación moderada o máxima potencia. La velocidad perfecta para cada momento.</p></div>
+    <div class="feature-card"><span class="feat-icon">🏠</span><div class="feat-title">Diseño para interiores</div><p class="feat-desc">Ideal para salas, estudios y dormitorios. Su acabado moderno combina con cualquier decoración.</p></div>
+    <div class="feature-card"><span class="feat-icon">🔇</span><div class="feat-title">Motor silencioso</div><p class="feat-desc">Tecnología DC de bajo ruido. Trabaja, duerme o descansa sin interrupciones molestas.</p></div>
+    <div class="feature-card"><span class="feat-icon">⚡</span><div class="feat-title">Bajo consumo energético</div><p class="feat-desc">LED + motor eficiente = menos calor, menos electricidad y más ahorro en tu factura mensual.</p></div>
+  </div>
+</section>
+
+<!-- ── HOW IT WORKS ── -->
+<section class="how-section">
+  <div class="section-tag">Instalación simple</div>
+  <h2 class="section-title">En menos de 30 minutos, listo</h2>
+  <div class="steps">
+    <div class="step"><div class="step-num">01</div><div class="step-title">Recibe en casa</div><p class="step-desc">Llega en caja segura con todo incluido: ventilador, kit de montaje y control remoto.</p></div>
+    <div class="step"><div class="step-num">02</div><div class="step-title">Monta en el techo</div><p class="step-desc">Sigue el manual ilustrado. Compatible con la mayoría de rosetas estándar E27.</p></div>
+    <div class="step"><div class="step-num">03</div><div class="step-title">Conecta y disfruta</div><p class="step-desc">Empareja el control remoto y elige tu velocidad y nivel de luz favoritos en segundos.</p></div>
+  </div>
+</section>
+
+<!-- ── SPECS ── -->
+<section class="specs-section">
+  <div>
+    <div class="section-tag">Especificaciones</div>
+    <h2 class="section-title" style="margin-bottom:28px;">Detalles técnicos</h2>
+    <table class="spec-table">
+      <tr><td>Casquillo</td><td>E27 estándar</td></tr>
+      <tr><td>Iluminación</td><td>LED integrada</td></tr>
+      <tr><td>Atenuación</td><td>Regulable (dimmer)</td></tr>
+      <tr><td>Velocidades</td><td>3 velocidades</td></tr>
+      <tr><td>Control</td><td>Mando a distancia</td></tr>
+      <tr><td>Uso</td><td>Interior / doméstico</td></tr>
+      <tr><td>Espacios ideales</td><td>Sala, estudio, dormitorio</td></tr>
+      <tr><td>Motor</td><td>DC silencioso</td></tr>
+    </table>
+  </div>
+  <div>
+    <div class="section-tag">Garantías</div>
+    <h2 class="section-title" style="font-size:1.5rem;margin-bottom:20px;">Tu compra está protegida</h2>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="feature-card" style="padding:18px 20px;"><div style="display:flex;align-items:center;gap:12px;"><span style="font-size:1.3rem;">🛡️</span><div><div class="feat-title" style="margin-bottom:3px;">30 días de devolución</div><p class="feat-desc" style="font-size:.82rem;">No estás satisfecho → devuelves y te reembolsamos sin preguntas.</p></div></div></div>
+      <div class="feature-card" style="padding:18px 20px;"><div style="display:flex;align-items:center;gap:12px;"><span style="font-size:1.3rem;">📦</span><div><div class="feat-title" style="margin-bottom:3px;">Envío gratis</div><p class="feat-desc" style="font-size:.82rem;">Sin costes ocultos. El precio que ves es el precio final.</p></div></div></div>
+      <div class="feature-card" style="padding:18px 20px;"><div style="display:flex;align-items:center;gap:12px;"><span style="font-size:1.3rem;">🔒</span><div><div class="feat-title" style="margin-bottom:3px;">Pago seguro con PayPal</div><p class="feat-desc" style="font-size:.82rem;">Protección al comprador incluida en cada transacción.</p></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── REVIEWS ── -->
+<section class="reviews-section">
+  <div class="section-tag">Opiniones reales</div>
+  <h2 class="section-title">Lo que dicen nuestros clientes</h2>
+  <div class="reviews-grid">
+    <div class="review-card"><div class="stars">★★★★★</div><p class="review-text">"Lo instalé en la sala y quedó perfecto. El mando a distancia funciona genial y la luz LED ilumina muy bien."</p><div class="review-author">— María G., Madrid</div></div>
+    <div class="review-card"><div class="stars">★★★★★</div><p class="review-text">"Silencioso, elegante y muy fácil de montar. Lo tengo en el dormitorio y duermo mucho mejor ahora."</p><div class="review-author">— Carlos R., México</div></div>
+    <div class="review-card"><div class="stars">★★★★☆</div><p class="review-text">"La relación calidad-precio es excelente. El regulador de luz hace el ambiente perfecto para las noches de película."</p><div class="review-author">— Laura P., Buenos Aires</div></div>
+  </div>
+</section>
+
+<!-- ── CTA BOTTOM ── -->
+<section class="cta-section">
+  <h2>¿Listo para transformar<br>tu espacio?</h2>
+  <p>Stock limitado. Oferta válida mientras duren las unidades.</p>
+  <button class="btn-primary" onclick="addToCart()" style="font-size:1.05rem;padding:17px 38px;">
+    🔥 Comprar ahora — $31.99
+  </button>
+  <div class="guarantee">🔒 Pago seguro con PayPal &nbsp;·&nbsp; 📦 Envío gratis &nbsp;·&nbsp; 🛡️ 30 días de garantía</div>
+</section>
+
+<!-- ── FOOTER ── -->
+<footer>
+  <p>© 2026 · Tienda Online · Todos los derechos reservados</p>
+  <p>Precios y disponibilidad sujetos a cambios sin previo aviso.</p>
+</footer>
+
+<script>
+  /* ── CART STATE ── */
+  const PRODUCT = {
+    id: 'ventilador-led-001',
+    name: 'Ventilador de Techo LED con Control Remoto',
+    price: 31.99,
+    emoji: '🌀'
+  };
+
+  const PAYPAL_EMAIL = 'jluis94@hotmail.es';
+
+  let cart = {};
+
+const savedCart = localStorage.getItem("cart");
+if(savedCart){ cart = JSON.parse(savedCart); }
+function saveCart(){ localStorage.setItem("cart", JSON.stringify(cart)); }
+
+  /* ── CART OPEN/CLOSE ── */
+  function openCart() {
+    document.getElementById('cartDrawer').classList.add('open');
+    document.getElementById('cartOverlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderCart();
+  }
+
+  function closeCart() {
+    document.getElementById('cartDrawer').classList.remove('open');
+    document.getElementById('cartOverlay').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  /* ── ADD TO CART ── */
+  function addToCart() {
+    if (cart[PRODUCT.id]) {
+      cart[PRODUCT.id].qty += 1;
+    } else {
+      cart[PRODUCT.id] = { ...PRODUCT, qty: 1 };
+    }
+    updateBadge();
+    showToast();
+    openCart();
+  }
+
+  /* ── QTY CONTROLS ── */
+  function changeQty(id, delta) {
+    if (!cart[id]) return;
+    cart[id].qty += delta;
+    if (cart[id].qty <= 0) delete cart[id];
+    updateBadge();
+    renderCart();
+  }
+
+  function removeItem(id) {
+    delete cart[id];
+    updateBadge();
+    renderCart();
+  }
+
+  /* ── RENDER CART ── */
+  function renderCart() {
+    const body = document.getElementById('cartBody');
+    const empty = document.getElementById('cartEmpty');
+    const items = Object.values(cart);
+
+    if (items.length === 0) {
+      body.innerHTML = '';
+      body.appendChild(empty);
+      document.getElementById('cartSubtotal').textContent = '$0.00';
+      document.getElementById('cartTotal').textContent = '$0.00';
+      return;
+    }
+
+    let html = '';
+    let subtotal = 0;
+
+    items.forEach(item => {
+      const lineTotal = item.price * item.qty;
+      subtotal += lineTotal;
+      html += `
+        <div class="cart-item">
+          <div class="cart-item-img">${item.emoji}</div>
+          <div>
+            <div class="cart-item-name">${item.name}</div>
+            <div class="cart-item-price">$${lineTotal.toFixed(2)}</div>
+            <div class="qty-control">
+              <button class="qty-btn" onclick="changeQty('${item.id}', -1)">−</button>
+              <span class="qty-num">${item.qty}</span>
+              <button class="qty-btn" onclick="changeQty('${item.id}', 1)">+</button>
+            </div>
+            <button class="cart-remove" onclick="removeItem('${item.id}')">Eliminar</button>
+          </div>
+        </div>
+      `;
+    });
+
+    body.innerHTML = html;
+    document.getElementById('cartSubtotal').textContent = `$${subtotal.toFixed(2)}`;
+    document.getElementById('cartTotal').textContent = `$${subtotal.toFixed(2)}`;
+  }
+
+  /* ── PAYPAL CHECKOUT ── */
+  function handlePayPal(e) {
+    const items = Object.values(cart);
+    if (items.length === 0) {
+      e.preventDefault();
+      return false;
+    }
+
+    const total = items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2);
+    const itemName = encodeURIComponent(items.map(i => `${i.name} x${i.qty}`).join(', '));
+
+    const paypalUrl = `https://www.paypal.com/cgi-bin/webscr?cmd=_xclick` +
+      `&business=${encodeURIComponent(PAYPAL_EMAIL)}` +
+      `&item_name=${itemName}` +
+      `&amount=${total}` +
+      `&currency_code=USD` +
+      `&shipping=0` +
+      `&no_note=0` +
+      `&return=${encodeURIComponent(window.location.href)}` +
+      `&cancel_return=${encodeURIComponent(window.location.href)}`;
+
+    document.getElementById('paypalBtn').href = paypalUrl;
+    return true;
+  }
+
+  /* ── BADGE ── */
+  function updateBadge() {
+    const total = Object.values(cart).reduce((s, i) => s + i.qty, 0);
+    const badge = document.getElementById('stickyBadge');
+    badge.textContent = total;
+    if (total > 0) badge.classList.add('show');
+    else badge.classList.remove('show');
+  }
+
+  /* ── TOAST ── */
+  function showToast() {
+    const t = document.getElementById('toast');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  /* ── STICKY BAR ── */
+  const stickyBar = document.getElementById('stickyBar');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 500) stickyBar.classList.add('visible');
+    else stickyBar.classList.remove('visible');
+  });
+
+  function scrollToFeatures() {
+    document.getElementById('features').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  /* ── CART TRIGGER IN STICKY ── */
+  document.querySelector('.cart-trigger').addEventListener('click', () => {
+    if (Object.keys(cart).length > 0) openCart();
+    else addToCart();
+  });
+</script>
+</body>
+</html>
